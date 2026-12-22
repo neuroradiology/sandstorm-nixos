@@ -26,7 +26,7 @@ Nix fetches this repository, and the module lives inside that checkout.
 let
   # v0.1 is a tagged release: it fixes the version you get.
   sandstorm = builtins.fetchGit {
-    url = "https://github.com/neuroradiology/sandstorm-nix-flake";
+    url = "https://github.com/neuroradiology/sandstorm-nixos";
     ref = "refs/tags/v0.1";
   };
 in
@@ -109,7 +109,7 @@ loads.
 # flake.nix
 {
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.11";
-  inputs.sandstorm.url = "github:neuroradiology/sandstorm-nix-flake";
+  inputs.sandstorm.url = "github:neuroradiology/sandstorm-nixos";
   inputs.sandstorm.inputs.nixpkgs.follows = "nixpkgs";
 
   outputs = { self, nixpkgs, sandstorm, ... }: {
@@ -142,7 +142,7 @@ above as a template:
 
 ```console
 # cd /etc/nixos
-# nix flake init -t github:neuroradiology/sandstorm-nix-flake
+# nix flake init -t github:neuroradiology/sandstorm-nixos
 # nixos-rebuild switch --flake /etc/nixos#default
 ```
 
@@ -154,13 +154,13 @@ template cannot know your hostname.
 it only passes for a real machine config. To check the module itself:
 
 ```console
-$ nix flake check github:neuroradiology/sandstorm-nix-flake
+$ nix flake check github:neuroradiology/sandstorm-nixos
 ```
 
 ## Install on any other Linux with Nix
 
 ```console
-$ sudo $(command -v nix) run github:neuroradiology/sandstorm-nix-flake -- \
+$ sudo $(command -v nix) run github:neuroradiology/sandstorm-nixos -- \
       -b https://sandstorm.example.com -e
 ```
 
