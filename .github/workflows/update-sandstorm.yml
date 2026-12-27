@@ -1,0 +1,67 @@
+name: Update Sandstorm bundle
+
+# Sandstorm publishes builds on a channel that answers with a bare build
+# number (the same lookup upstream's installer does). Once a day we ask for it,
+# and if it is newer than the pinned one we bump nix/package.nix and open a
+# pull request. Merging is the only step a human needs to take.
+#
+# To make releases reach tag-pinned users without any human step, either tag
+# the merge commit, or switch to committing straight to main by replacing the
+# "Open a pull request" step with:
+#
+#   - run: |
+#       git config user.name  "sandstorm-pin bot"
+#       git config user.email "bot@users.noreply.github.com"
+#       git commit -am "Sandstorm ${{ steps.pin.outputs.build }}"
+#       git push
+#
+# (and give the job `contents: write`).
+
+on:
+  schedule:
+    - cron: "17 6 * * *" # daily, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: cachix/install-nix-action@v27
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Look for a newer build
+        id: pin
+        run: bash nix/update-pin.sh
+
+      - name: Check the new pin actually builds
+        if: steps.pin.outputs.updated == 'true'
+        run: nix build .#sandstorm --no-link --print-out-paths
+
+      - name: Open a pull request
+        if: steps.pin.outputs.updated == 'true'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: update-sandstorm-${{ steps.pin.outputs.build }}
+          delete-branch: true
+          title: "Sandstorm ${{ steps.pin.outputs.build }}"
+          commit-message: |
+            Update Sandstorm to build ${{ steps.pin.outputs.build }}
+
+            ${{ steps.pin.outputs.previous }} -> ${{ steps.pin.outputs.build }}
+          body: |
+            Upstream published build `${{ steps.pin.outputs.build }}`
+            (previously `${{ steps.pin.outputs.previous }}`).
+
+            `nix/update-pin.sh` rewrote `nix/package.nix`, and the bundle was
+            built successfully to confirm the hash and layout.
+
+            After merging, tag a release if tag-pinned installs should pick it
+            up; users tracking `refs/heads/main` get it on their next rebuild.

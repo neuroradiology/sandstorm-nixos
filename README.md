@@ -26,7 +26,7 @@ Nix fetches this repository, and the module lives inside that checkout.
 let
   # v0.1 is a tagged release: it fixes the version you get.
   sandstorm = builtins.fetchGit {
-    url = "https://github.com/neuroradiology/sandstorm-nixos";
+    url = "https://github.com/neuroradiology/sandstorm-nix-flake";
     ref = "refs/tags/v0.1";
   };
 in
@@ -109,7 +109,7 @@ loads.
 # flake.nix
 {
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.11";
-  inputs.sandstorm.url = "github:neuroradiology/sandstorm-nixos";
+  inputs.sandstorm.url = "github:neuroradiology/sandstorm-nix-flake";
   inputs.sandstorm.inputs.nixpkgs.follows = "nixpkgs";
 
   outputs = { self, nixpkgs, sandstorm, ... }: {
@@ -142,7 +142,7 @@ above as a template:
 
 ```console
 # cd /etc/nixos
-# nix flake init -t github:neuroradiology/sandstorm-nixos
+# nix flake init -t github:neuroradiology/sandstorm-nix-flake
 # nixos-rebuild switch --flake /etc/nixos#default
 ```
 
@@ -154,13 +154,13 @@ template cannot know your hostname.
 it only passes for a real machine config. To check the module itself:
 
 ```console
-$ nix flake check github:neuroradiology/sandstorm-nixos
+$ nix flake check github:neuroradiology/sandstorm-nix-flake
 ```
 
 ## Install on any other Linux with Nix
 
 ```console
-$ sudo $(command -v nix) run github:neuroradiology/sandstorm-nixos -- \
+$ sudo $(command -v nix) run github:neuroradiology/sandstorm-nix-flake -- \
       -b https://sandstorm.example.com -e
 ```
 
@@ -241,17 +241,35 @@ from here.
 **If you import the module with `fetchGit`:** bump the `ref` to a newer tag from
 the repository's tags page, then `nixos-rebuild switch`.
 
-**If you vendor or fork this flake:** put the new build number in
-`nix/package.nix` (`version` **and** `sandstormBuild`) and the hash next to it,
-then redeploy:
+**If you vendor or fork this flake:** bump the pin with the script in the repo:
 
 ```console
-$ curl -fs 'https://install.sandstorm.org/dev?from=0&type=install_v2'   # latest build
-$ nix store prefetch-file https://dl.sandstorm.org/sandstorm-<build>.tar.xz
+$ bash nix/update-pin.sh          # rewrites version, sandstormBuild and hash
+$ bash nix/update-pin.sh --check  # or: report whether a newer build exists
 ```
 
 Either way the module restarts the service and prunes the old bundle; your data
 is untouched and Sandstorm migrates its own database on start.
+
+### Keeping up with upstream
+
+The pin can move on its own. A scheduled workflow
+(`.github/workflows/update-sandstorm.yml`) asks the release channel once a day,
+and when upstream publishes a new build it rewrites `nix/package.nix`, builds
+the bundle to prove the hash and layout are good, and opens a pull request.
+Merging that pull request is the only manual step — plus tagging a release if
+tag-pinned installs should see it too.
+
+To have `nixos-rebuild switch` pick those merges up without editing anything,
+track the branch instead of a tag:
+
+```nix
+    ref = "refs/heads/main";
+```
+
+Each rebuild then re-resolves `main`, so a merged bump reaches the server on the
+next switch. The trade is that a rebuild can change what runs without you having
+reviewed it — keep the tag form if you would rather upgrade deliberately.
 
 ## Notes
 
@@ -268,7 +286,9 @@ is untouched and Sandstorm migrates its own database on start.
 flake.nix          # packages, apps, overlay, nixosModules, templates
 default.nix        # lets the repository be imported as a directory
 nix/package.nix    # the pinned upstream bundle (fetchurl + hash)
+nix/update-pin.sh  # bumps that pin to the newest upstream build
 nix/module.nix     # services.sandstorm: user, dirs, config, systemd unit, CLI
 nix/installer.nix  # sandstorm-install: imperative install for non-NixOS hosts
 templates/default/ # starting point for `nix flake init -t`
+.github/workflows/ # scheduled pin bump, opened as a pull request
 ```
